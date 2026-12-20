@@ -310,6 +310,19 @@ class ArrangementTest < ActiveSupport::TestCase
     end
   end
 
+  def test_arrange_nodes_child_before_parent
+    AncestryTestDatabase.with_model do |model|
+      n1 = model.create!
+      n2 = model.create!(parent: n1)
+      n3 = model.create!(parent: n2)
+
+      expected = {n1 => {n2 => {n3 => {}}}}
+      assert_equal(expected, model.arrange_nodes([n3, n2, n1], orphan_strategy: :rootify))
+      assert_equal(expected, model.arrange_nodes([n3, n2, n1], orphan_strategy: :destroy))
+      assert_equal(expected, model.arrange_nodes([n3, n2, n1], orphan_strategy: :restrict))
+    end
+  end
+
   def test_tree_view
     AncestryTestDatabase.with_model(extra_columns: {name: :string}) do |model|
       root = model.create!(name: "root")

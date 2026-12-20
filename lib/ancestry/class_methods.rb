@@ -52,20 +52,29 @@ module Ancestry
     # @returns Hash{Node => {Node => {}, Node => {}}}
     # If a node's parent is not included, the node will be included as if it is a top level node
     def arrange_nodes(nodes, orphan_strategy: :rootify)
-      node_ids = Set.new(nodes.map(&:id))
-      index = Hash.new { |h, k| h[k] = {} }
+      index = {}
+      nodes.each { |node| index[node.id] = {} }
 
+      arranged = {}
       if orphan_strategy == :rootify
-        nodes.each_with_object({}) do |node, arranged|
-          index[node.parent_id][node] = children = index[node.id]
-          arranged[node] = children unless node_ids.include?(node.parent_id)
+        nodes.each do |node|
+          children = index[node.id]
+          if (parent_children = index[node.parent_id])
+            parent_children[node] = children
+          else
+            arranged[node] = children
+          end
         end
       else
-        nodes.each_with_object({}) do |node, arranged|
-          index[node.parent_id][node] = children = index[node.id]
-          if node.parent_id.nil?
+        nodes.each do |node|
+          children = index[node.id]
+          parent_id = node.parent_id
+          if (parent_children = index[parent_id])
+            parent_children[node] = children
+          end
+          if parent_id.nil?
             arranged[node] = children
-          elsif !node_ids.include?(node.parent_id)
+          elsif !parent_children
             case orphan_strategy
             when :destroy
               # silently drop orphaned nodes and their children
@@ -75,6 +84,7 @@ module Ancestry
           end
         end
       end
+      arranged
     end
 
     # convert a hash of the form {node => children} to an array of nodes, child first
